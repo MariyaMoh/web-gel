@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Three.js Scene – Porsche 911</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #000; }
+    canvas { display: block; }
+    #loading {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #0a0a1a; color: #fff;
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 1.2rem; gap: 16px;
+      z-index: 10;
+      transition: opacity 0.6s ease;
+    }
+    #loading.hidden { opacity: 0; pointer-events: none; }
+
+    /* ── Color Picker UI ── */
+    #color-panel {
+      position: fixed;
+      bottom: 24px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10,10,30,0.85);
+      border: 1px solid #334;
+      border-radius: 12px;
+      padding: 12px 24px;
+      display: flex; align-items: center; gap: 16px;
+      font-family: 'Segoe UI', sans-serif;
+      color: #ccd; font-size: 0.9rem;
+      backdrop-filter: blur(8px);
+      z-index: 5;
+      user-select: none;
+    }
+    #color-panel label { cursor: pointer; }
+    #car-color {
+      width: 40px; height: 40px;
+      border: none; border-radius: 50%;
+      cursor: pointer; padding: 0;
+      background: none;
+    }
+    .swatch-row { display: flex; gap: 8px; }
+    .swatch {
+      width: 28px; height: 28px; border-radius: 50%;
+      cursor: pointer; border: 2px solid transparent;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .swatch:hover { transform: scale(1.15); border-color: #fff; }
+
+    /* ── Title & Text ── */
+    #title-block {
+      position: fixed; left: 40px; top: 50%;
+      transform: translateY(-50%);
+      z-index: 5; pointer-events: none;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #title-block .eyebrow {
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 0.6rem; letter-spacing: 0.4em;
+      color: #e63; text-transform: uppercase;
+    }
+    #title-block h1 {
+      font-family: Georgia, serif;
+      font-size: 3.8rem; line-height: 1;
+      color: #fff; font-weight: 700;
+      text-shadow: 0 2px 30px rgba(0,0,0,0.8);
+    }
+    #title-block h1 span { color: #e63; }
+    #title-block .subtitle {
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 0.75rem; letter-spacing: 0.2em;
+      color: #556; text-transform: uppercase; margin-top: 4px;
+    }
+    #title-block .divider {
+      width: 36px; height: 1px; background: #e63; margin: 4px 0;
+    }
+    #title-block .stats {
+      display: flex; flex-direction: column; gap: 6px; margin-top: 4px;
+    }
+    #title-block .stat-row {
+      display: flex; align-items: baseline; gap: 8px;
+    }
+    #title-block .stat-val {
+      font-family: Georgia, serif; font-size: 1.2rem;
+      color: #fff; font-weight: 700;
+    }
+    #title-block .stat-lbl {
+      font-family: 'Segoe UI', sans-serif; font-size: 0.55rem;
+      letter-spacing: 0.15em; color: #445; text-transform: uppercase;
+    }
+
+    /* ── Hint ── */
+    #hint {
+      position: fixed; right: 36px; bottom: 90px; z-index: 5;
+      text-align: right; pointer-events: none;
+    }
+    #hint p {
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 0.6rem; letter-spacing: 0.15em;
+      color: #334; line-height: 2; text-transform: uppercase;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      #title-block {
+        left: 50%; top: auto; bottom: 130px;
+        transform: translateX(-50%);
+        align-items: center; text-align: center;
+        gap: 6px;
+      }
+      #title-block h1 { font-size: 2.4rem; }
+      #title-block .stats { flex-direction: row; gap: 16px; }
+      #title-block .stat-row { flex-direction: column; align-items: center; gap: 2px; }
+      #hint { display: none; }
+      #color-panel {
+        flex-direction: column;
+        padding: 10px 14px;
+        gap: 10px;
+        bottom: 12px;
+        width: calc(100% - 24px);
+        left: 12px; right: 12px;
+        transform: none;
+      }
+      .swatch-row { flex-wrap: wrap; justify-content: center; }
+    }
+
+    @media (max-width: 480px) {
+      #title-block { bottom: 160px; }
+      #title-block h1 { font-size: 1.8rem; }
+      #title-block .stats { display: none; }
+    }
+
+    .bar-wrap {
+      width: 260px; height: 6px;
+      background: #222; border-radius: 3px; overflow: hidden;
+    }
+    #progress-bar {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #e63, #f90);
+      border-radius: 3px;
+      transition: width 0.2s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Color picker panel -->
+  <div id="color-panel">
+    <label for="car-color">🎨 Car Color</label>
+    <input type="color" id="car-color" value="#cc2200" title="Pick car color"/>
+    <div class="swatch-row">
+      <div class="swatch" style="background:#cc2200" data-color="#cc2200" title="Red"></div>
+      <div class="swatch" style="background:#002299" data-color="#002299" title="Blue"></div>
+      <div class="swatch" style="background:#1a1a1a" data-color="#1a1a1a" title="Black"></div>
+      <div class="swatch" style="background:#f0f0f0" data-color="#f0f0f0" title="White"></div>
+      <div class="swatch" style="background:#c8a000" data-color="#c8a000" title="Gold"></div>
+      <div class="swatch" style="background:#228833" data-color="#228833" title="Green"></div>
+    </div>
+  </div>
+
+  <div id="loading">
+    <span>Loading Porsche 911…</span>
+    <div class="bar-wrap"><div id="progress-bar"></div></div>
+  </div>
+
+  <!-- Title block -->
+  <div id="title-block">
+    <div class="eyebrow">Legend Series</div>
+    <h1>911<br><span>Turbo</span></h1>
+    <div class="subtitle">1975 · 930 Series · G-Model</div>
+    <div class="divider"></div>
+    <div class="stats">
+      <div class="stat-row">
+        <span class="stat-val">260</span>
+        <span class="stat-lbl">Horsepower</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-val">3.0L</span>
+        <span class="stat-lbl">Flat-Six Turbo</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-val">5.4s</span>
+        <span class="stat-lbl">0 – 100 km/h</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drag hint -->
+  <div id="hint">
+    <p>Drag to rotate</p>
+    <p>Scroll to zoom</p>
+  </div>
+
+  <!-- Three.js r160 via CDN (ES module build) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader }    from 'three/addons/loaders/GLTFLoader.js';
+
+    // ── Renderer ────────────────────────────────────────────────────────────
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+    renderer.toneMapping       = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    document.body.appendChild(renderer.domElement);
+
+    // ── Scene ────────────────────────────────────────────────────────────────
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a1a);
+    scene.fog = new THREE.Fog(0x0a0a1a, 30, 80);
+
+    // ── Camera ───────────────────────────────────────────────────────────────
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 1.2, 5);
+
+    // ── Controls ─────────────────────────────────────────────────────────────
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping  = true;
+    controls.dampingFactor  = 0.06;
+    controls.minDistance    = 3;
+    controls.maxDistance    = 8;
+    controls.target.set(0, 0.8, 0);
+    // Lock vertical rotation – horizontal only
+    controls.minPolarAngle  = Math.PI / 2;   // 90° – horizon level
+    controls.maxPolarAngle  = Math.PI / 2;   // 90° – horizon level
+    controls.enablePan      = false;
+
+    // ── Lights ───────────────────────────────────────────────────────────────
+    const ambient = new THREE.AmbientLight(0xffffff, 1.5);
+    scene.add(ambient);
+
+    const sun = new THREE.DirectionalLight(0xfff4e0, 4.0);
+    sun.position.set(8, 12, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 0.5;
+    sun.shadow.camera.far  = 60;
+    sun.shadow.camera.left = sun.shadow.camera.bottom = -15;
+    sun.shadow.camera.right = sun.shadow.camera.top   =  15;
+    sun.shadow.bias = -0.001;
+    scene.add(sun);
+
+    const rimLight = new THREE.DirectionalLight(0xaabbff, 2.0);
+    rimLight.position.set(-6, 4, -8);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    fillLight.position.set(0, 3, -10);
+    scene.add(fillLight);
+
+    // ── Floor ────────────────────────────────────────────────────────────────
+    const floorGeo = new THREE.PlaneGeometry(60, 60);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x111122, roughness: 0.9 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Grid helper
+    const grid = new THREE.GridHelper(60, 60, 0x223366, 0x192040);
+    scene.add(grid);
+
+    // ── Load Porsche GLB ─────────────────────────────────────────────────────
+    const loader   = new GLTFLoader();
+    const progressBar = document.getElementById('progress-bar');
+    const loadingEl   = document.getElementById('loading');
+
+    // Meshes whose color the user can change (body panels)
+    const carBodyMeshes = [];
+
+    // Helper – apply a hex color string to all body meshes
+    function setCarColor(hex) {
+      const color = new THREE.Color(hex);
+      carBodyMeshes.forEach(m => m.material.color.set(color));
+    }
+
+    loader.load(
+      'free_1975_porsche_911_930_turbo.glb',
+
+      // onLoad
+      (gltf) => {
+        const model = gltf.scene;
+
+        // Auto-center & scale
+        const box    = new THREE.Box3().setFromObject(model);
+        const size   = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const scale  = 3.2 / maxDim;
+
+        model.scale.setScalar(scale);
+        // Move so the bottom of the bounding box sits at y=0
+        model.position.set(
+          -center.x * scale,
+          -box.min.y * scale,
+          -center.z * scale
+        );
+
+        model.traverse(child => {
+          if (child.isMesh) {
+            child.castShadow    = true;
+            child.receiveShadow = true;
+
+            // Clone material so we can change color independently
+            child.material = child.material.clone();
+
+            // Heuristic: treat large, non-glass, non-wheel meshes as body panels
+            const name = (child.name + (child.material.name || '')).toLowerCase();
+            const isGlass  = name.includes('glass') || name.includes('wind') || name.includes('lens');
+            const isWheel  = name.includes('wheel') || name.includes('tire') || name.includes('tyre');
+            const isChrome = name.includes('chrome') || name.includes('trim') || name.includes('bumper');
+
+            if (!isGlass && !isWheel && !isChrome) {
+              // Paint it with the initial picker color
+              child.material.color.set('#cc2200');
+              child.material.roughness = 0.35;
+              child.material.metalness = 0.6;
+              carBodyMeshes.push(child);
+            }
+          }
+        });
+
+        scene.add(model);
+
+        // Point camera at the car nicely
+        controls.target.set(0, 0.8, 0);
+        controls.update();
+
+        // Hide loading overlay
+        loadingEl.classList.add('hidden');
+        setTimeout(() => loadingEl.remove(), 700);
+      },
+
+      // onProgress
+      (xhr) => {
+        if (xhr.lengthComputable) {
+          progressBar.style.width = (xhr.loaded / xhr.total * 100).toFixed(1) + '%';
+        }
+      },
+
+      // onError
+      (err) => {
+        console.error('GLB load error:', err);
+        document.querySelector('#loading span').textContent =
+          '⚠ Could not load model – check the file path.';
+      }
+    );
+
+    // ── Resize handler ───────────────────────────────────────────────────────
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ── Animation loop ───────────────────────────────────────────────────────
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // ── Color picker wiring ──────────────────────────────────────────────────
+    const colorInput = document.getElementById('car-color');
+    colorInput.addEventListener('input', (e) => setCarColor(e.target.value));
+
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        const hex = sw.dataset.color;
+        colorInput.value = hex;
+        setCarColor(hex);
+      });
+    });
+  </script>
+</body>
+</html>
